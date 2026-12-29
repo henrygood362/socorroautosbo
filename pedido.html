@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Socorro Auto no Local — Solicitar Atendimento</title>
+  <meta name="theme-color" content="#0B1F3A" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Estilos globais e comportamento mobile-first estilo Android (Material Design 3) */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      background-color: #071324;
+      color: #F8FAFC;
+      overflow-x: hidden;
+    }
+
+    /* Animação suave de entrada e expansão dos campos dinâmicos */
+    @keyframes slideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .animate-slide-down {
+      animation: slideDown 0.25s ease-out forwards;
+    }
+
+    /* Checkbox customizado dentro dos cards de serviço */
+    .service-card.selected {
+      background-color: #163661;
+      border-color: #FFD600;
+      box-shadow: 0 8px 20px -4px rgba(255, 214, 0, 0.18);
+    }
+
+    .service-card.selected .service-icon-box {
+      background: linear-gradient(135deg, #FFD600 0%, #FF6D00 100%);
+      color: #0B1F3A;
+    }
+
+    .service-card.selected .service-check {
+      background-color: #FFD600;
+      border-color: #FFD600;
+      color: #0B1F3A;
+    }
+
+    /* Spinner para carregamento do GPS */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      animation: spin 0.8s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center bg-[#071324]">
+
+  <!-- Container Principal Mobile-First (App Shell Android) -->
+  <div class="w-full max-w-md min-h-screen bg-[#0B1F3A] flex flex-col relative shadow-2xl border-x border-slate-800/70">
+
+    <!-- 1. Cabeçalho Fixo (Top App Bar) -->
+    <header class="sticky top-0 z-30 bg-[#0B1F3A]/95 backdrop-blur-md border-b border-slate-700/60 px-4 pt-4 pb-3.5">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FFD600] to-[#FF6D00] flex items-center justify-center shadow-lg shadow-orange-500/20 text-[#0B1F3A] shrink-0">
+            <!-- Ícone de Raio / Socorro -->
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-extrabold tracking-tight text-white leading-tight">Socorro Auto no Local</h1>
+            <p class="text-[11px] font-medium text-slate-300 mt-0.5 leading-snug">
+              Atendimento rápido onde você estiver • <span class="text-[#FFD600] font-semibold">SBO e região</span>
+            </p>
+          </div>
+        </div>
+        <!-- Badge sutil "Vou até você" -->
+        <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FF6D00]/20 border border-[#FF6D00]/40 text-[#FFD600] text-[10px] font-bold uppercase tracking-wide mt-0.5">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/>
+          </svg>
+          Vou até você
+        </span>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal Rolável -->
+    <main class="flex-1 px-4 pt-5 pb-36 space-y-6">
+
+      <!-- Mensagem de Boas-vindas -->
+      <div class="bg-[#122B4F] rounded-2xl p-3.5 border border-slate-700/60 flex items-center gap-3">
+        <span class="text-2xl">👋</span>
+        <p class="text-xs text-slate-200 leading-relaxed">
+          Selecione o que você precisa abaixo e envie sua solicitação direto pelo <strong class="text-[#FFD600]">WhatsApp</strong>. Retornamos em instantes!
+        </p>
+      </div>
+
+      <!-- 2. Seleção de Serviços (Multi-seleção) -->
+      <section class="space-y-3">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#FFD600]">1. Do que você precisa? *</h2>
+          <span class="text-[11px] text-slate-400">Pode marcar mais de um</span>
+        </div>
+
+        <div class="space-y-2.5" id="servicesContainer">
+
+          <!-- Serviço 1: Auxílio de Partida -->
+          <div class="service-wrapper">
+            <button type="button" data-service="Auxílio de Partida (Chupeta)" onclick="toggleService(this)" class="service-card w-full text-left p-3.5 rounded-2xl bg-[#122B4F] border border-slate-700/70 transition-all duration-200 flex items-center justify-between active:scale-[0.98]">
+              <div class="flex items-center gap-3.5">
+                <div class="service-icon-box w-11 h-11 rounded-2xl bg-[#0B1F3A] text-[#FFD600] flex items-center justify-center text-2xl transition-all shrink-0">
+                  🔋
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-white leading-tight">Auxílio de Partida (Chupeta)</p>
+                  <p class="text-[11px] text-slate-300 mt-0.5">Bateria descarregada? Damos a partida no local</p>
+                </div>
+              </div>
+              <div class="service-check w-6 h-6 rounded-lg border-2 border-slate-500 flex items-center justify-center shrink-0 ml-2 transition-all text-transparent">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                </svg>
+              </div>
+            </button>
+          </div>
+
+          <!-- Serviço 2: Entrega de Combustível (com sub-opções dinâmicas) -->
+          <div class="service-wrapper">
+            <button type="button" id="btnFuelService" data-service="Entrega de Combustível" onclick="toggleService(this)" class="service-card w-full text-left p-3.5 rounded-2xl bg-[#122B4F] border border-slate-700/70 transition-all duration-200 flex items-center justify-between active:scale-[0.98]">
+              <div class="flex items-center gap-3.5">
+                <div class="service-icon-box w-11 h-11 rounded-2xl bg-[#0B1F3A] text-[#FFD600] flex items-center justify-center text-2xl transition-all shrink-0">
+                  ⛽
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-white leading-tight">Entrega de Combustível</p>
+                  <p class="text-[11px] text-slate-300 mt-0.5">Acabou o combustível (pane seca)</p>
+                </div>
+              </div>
+              <div class="service-check w-6 h-6 rounded-lg border-2 border-slate-500 flex items-center justify-center shrink-0 ml-2 transition-all text-transparent">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                </svg>
+              </div>
+            </button>
+
+            <!-- Painel Dinâmico de Combustível -->
+            <div id="fuelOptions" class="hidden mt-2 bg-[#0F2544] border border-[#FFD600]/40 rounded-2xl p-3.5 space-y-3 animate-slide-down">
+              <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-[#FFD600] mb-2">Qual o combustível?</p>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" onclick="selectChip('fuelType', 'Gasolina', this)" class="fuelType-chip py-2 px-2 rounded-xl text-xs font-bold border transition bg-[#FFD600] text-[#0B1F3A] border-[#FFD600]">Gasolina</button>
+                  <button type="button" onclick="selectChip('fuelType', 'Etanol', this)" class="fuelType-chip py-2 px-2 rounded-xl text-xs font-bold border transition bg-[#0B1F3A] text-slate-200 border-slate-700">Etanol</button>
+                  <button type="button" onclick="selectChip('fuelType', 'Diesel', this)" class="fuelType-chip py-2 px-2 rounded-xl text-xs font-bold border transition bg-[#0B1F3A] text-slate-200 border-slate-700">Diesel</button>
+                </div>
+              </div>
+              <div>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-[#FFD600] mb-2">Quantidade aproximada:</p>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" onclick="selectChip('fuelLiters', '5L', this)" class="fuelLiters-chip py-2 px-2 rounded-xl text-xs font-bold border transition bg-[#FFD600] text-[#0B1F3A] border-[#FFD600]">5 Litros</button>
+                  <button type="button" onclick="selectChip('fuelLiters', '10L', this)" class="fuelLiters-chip py-2 px-2 rounded-xl text-xs font-bold border transition bg-[#0B1F3A] text-slate-200 border-slate-700">10 Litros</button>
+                  <button type="button" onclick="selectChip('fuelLiters', 'Outro', this)" class="fuelLiters-chip py-2 px-2 rounded-xl text-xs font-bold border transition bg-[#0B1F3A] text-slate-200 border-slate-700">Outro</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Serviço 3: Reparo de Pneu (com aviso dinâmico) -->
+          <div class="service-wrapper">
+            <button type="button" id="btnTireService" data-service="Reparo de Pneu (conforme o furo)" onclick="toggleService(this)" class="service-card w-full text-left p-3.5 rounded-2xl bg-[#122B4F] border border-slate-700/70 transition-all duration-200 flex items-center justify-between active:scale-[0.98]">
+              <div class="flex items-center gap-3.5">
+                <div class="service-icon-box w-11 h-11 rounded-2xl bg-[#0B1F3A] text-[#FFD600] flex items-center justify-center text-2xl transition-all shrink-0">
+                  🛞
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-white leading-tight">Reparo de Pneu (conforme o furo)</p>
+                  <p class="text-[11px] text-slate-300 mt-0.5">Reparo rápido / calibragem no local</p>
+                </div>
+              </div>
+              <div class="service-check w-6 h-6 rounded-lg border-2 border-slate-500 flex items-center justify-center shrink-0 ml-2 transition-all text-transparent">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                </svg>
+              </div>
+            </button>
+
+            <!-- Aviso Dinâmico de Pneu -->
+            <div id="tireNote" class="hidden mt-2 bg-[#FF6D00]/15 border border-[#FF6D00]/50 rounded-2xl p-3 flex items-start gap-2.5 animate-slide-down">
+              <span class="text-lg shrink-0">⚠️</span>
+              <p class="text-[11px] text-orange-100 leading-relaxed">
+                <strong class="text-[#FFD600]">Importante:</strong> Não realizamos troca completa de roda/estepe no local, apenas o <strong>reparo do furo</strong> (dependendo da posição e tamanho do furo).
+              </p>
+            </div>
+          </div>
+
+          <!-- Serviço 4: Teste ou Troca de Bateria -->
+          <div class="service-wrapper">
+            <button type="button" data-service="Teste ou Troca de Bateria" onclick="toggleService(this)" class="service-card w-full text-left p-3.5 rounded-2xl bg-[#122B4F] border border-slate-700/70 transition-all duration-200 flex items-center justify-between active:scale-[0.98]">
+              <div class="flex items-center gap-3.5">
+                <div class="service-icon-box w-11 h-11 rounded-2xl bg-[#0B1F3A] text-[#FFD600] flex items-center justify-center text-2xl transition-all shrink-0">
+                  ⚡
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-white leading-tight">Teste ou Troca de Bateria</p>
+                  <p class="text-[11px] text-slate-300 mt-0.5">Verificação de carga e instalação no local</p>
+                </div>
+              </div>
+              <div class="service-check w-6 h-6 rounded-lg border-2 border-slate-500 flex items-center justify-center shrink-0 ml-2 transition-all text-transparent">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                </svg>
+              </div>
+            </button>
+          </div>
+
+          <!-- Serviço 5: Pequenos Reparos no Local -->
+          <div class="service-wrapper">
+            <button type="button" data-service="Pequenos Reparos no Local" onclick="toggleService(this)" class="service-card w-full text-left p-3.5 rounded-2xl bg-[#122B4F] border border-slate-700/70 transition-all duration-200 flex items-center justify-between active:scale-[0.98]">
+              <div class="flex items-center gap-3.5">
+                <div class="service-icon-box w-11 h-11 rounded-2xl bg-[#0B1F3A] text-[#FFD600] flex items-center justify-center text-2xl transition-all shrink-0">
+                  🔧
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-white leading-tight">Pequenos Reparos no Local</p>
+                  <p class="text-[11px] text-slate-300 mt-0.5">Fusíveis, mangueiras, diagnóstico rápido</p>
+                </div>
+              </div>
+              <div class="service-check w-6 h-6 rounded-lg border-2 border-slate-500 flex items-center justify-center shrink-0 ml-2 transition-all text-transparent">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                </svg>
+              </div>
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 3. Urgência do Atendimento -->
+      <section class="bg-[#122B4F] rounded-3xl p-4 border border-slate-700/60 shadow-lg">
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#FFD600] mb-3">2. Para quando você precisa?</h2>
+        <div class="grid grid-cols-2 gap-2 bg-[#0B1F3A] p-1.5 rounded-2xl">
+          <button type="button" id="btnUrgenciaAgora" onclick="setUrgency('Agora (Emergência)')" class="py-3 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all bg-[#FF6D00] text-white shadow-md">
+            <span>🚨</span> Agora (Emergência)
+          </button>
+          <button type="button" id="btnUrgenciaAgendar" onclick="setUrgency('Agendar horário')" class="py-3 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white">
+            <span>📅</span> Agendar horário
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. Dados do Cliente e Veículo -->
+      <section class="bg-[#122B4F] rounded-3xl p-4 border border-slate-700/60 shadow-lg space-y-3.5">
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#FFD600]">3. Seus Dados e Veículo</h2>
+
+        <div>
+          <label for="customerName" class="block text-xs font-semibold text-slate-200 mb-1.5">Seu nome</label>
+          <input type="text" id="customerName" placeholder="Ex.: João Silva" class="w-full bg-[#0B1F3A] border border-slate-700 focus:border-[#FFD600] rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="vehicleModel" class="block text-xs font-semibold text-slate-200 mb-1.5">Modelo e Cor do veículo</label>
+            <input type="text" id="vehicleModel" placeholder="Ex.: Onix Prata" class="w-full bg-[#0B1F3A] border border-slate-700 focus:border-[#FFD600] rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition" />
+          </div>
+          <div>
+            <label for="vehiclePlate" class="block text-xs font-semibold text-slate-200 mb-1.5">Placa <span class="text-slate-400 font-normal">(opcional)</span></label>
+            <input type="text" id="vehiclePlate" placeholder="Ex.: ABC-1D23" maxlength="8" class="w-full bg-[#0B1F3A] border border-slate-700 focus:border-[#FFD600] rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 uppercase outline-none transition" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Localização (Endereço + GPS Automático) -->
+      <section class="bg-[#122B4F] rounded-3xl p-4 border border-slate-700/60 shadow-lg space-y-3.5">
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#FFD600]">4. Onde o veículo está? *</h2>
+
+        <div>
+          <label for="locationText" class="block text-xs font-semibold text-slate-200 mb-1.5">Cidade / Bairro / Ponto de referência</label>
+          <input type="text" id="locationText" placeholder="Ex.: Santa Bárbara d'Oeste, Centro, próx. à praça" class="w-full bg-[#0B1F3A] border border-slate-700 focus:border-[#FFD600] rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition" />
+        </div>
+
+        <!-- Botão de Captura de GPS -->
+        <button type="button" id="btnGps" onclick="getGpsLocation()" class="w-full py-3.5 px-4 rounded-2xl bg-[#0B1F3A] hover:bg-[#173560] border-2 border-dashed border-[#FFD600]/60 text-[#FFD600] font-bold text-sm flex items-center justify-center gap-2.5 active:scale-[0.98] transition">
+          <svg id="gpsIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3c-.46-4.17-3.77-7.48-7.94-7.94V1h-2v2.06C6.83 3.52 3.52 6.83 3.06 11H1v2h2.06c.46 4.17 3.77 7.48 7.94 7.94V23h2v-2.06c4.17-.46 7.48-3.77 7.94-7.94H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/>
+          </svg>
+          <span id="gpsBtnText">Usar minha localização GPS</span>
+        </button>
+
+        <!-- Feedback visual do GPS -->
+        <div id="gpsStatus" class="hidden rounded-xl p-3 text-xs font-medium leading-snug"></div>
+      </section>
+
+      <!-- 6. Observações Extras -->
+      <section class="bg-[#122B4F] rounded-3xl p-4 border border-slate-700/60 shadow-lg space-y-2.5">
+        <label for="extraNotes" class="block text-xs font-extrabold uppercase tracking-wider text-[#FFD600]">5. Observações extras <span class="text-slate-400 font-normal normal-case">(opcional)</span></label>
+        <textarea id="extraNotes" rows="3" placeholder="Ex.: carro em garagem subsolo, parado na rodovia SP-304, acesso pela portaria..." class="w-full bg-[#0B1F3A] border border-slate-700 focus:border-[#FFD600] rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition resize-none"></textarea>
+      </section>
+
+      <!-- Rodapé Sutil -->
+      <footer class="text-center pt-2 pb-4 text-[11px] text-slate-400 space-y-1">
+        <p class="font-semibold text-slate-300">Socorro Auto no Local • SBO e Região</p>
+        <p>Atendimento direto pelo WhatsApp: <span class="text-[#FFD600] font-bold">(19) 99344-5301</span></p>
+      </footer>
+
+    </main>
+
+    <!-- 7. Barra Fixa Inferior com Botão de Envio -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[#0B1F3A]/95 backdrop-blur-md border-t border-slate-700/80 px-4 pt-3 pb-4 z-40 shadow-[0_-10px_25px_rgba(0,0,0,0.4)]">
+      <button type="button" onclick="sendWhatsAppRequest()" class="w-full py-4 px-4 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5d] active:scale-[0.98] transition text-[#052E16] font-extrabold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2.5 shadow-lg shadow-green-500/25 border-b-4 border-[#FFD600]">
+        <!-- Ícone WhatsApp -->
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.82 14.07c-.24.68-1.42 1.31-1.95 1.39-.5.08-1.13.11-1.83-.11-.42-.14-.97-.32-1.66-.62-2.92-1.26-4.82-4.2-4.96-4.39-.14-.2-1.18-1.57-1.18-3s.75-2.13 1.01-2.42c.27-.29.59-.36.79-.36h.57c.18 0 .43-.07.67.51.24.59.83 2.02.9 2.17.07.14.12.31.02.5-.1.2-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.59.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.14.46.12.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.65-.14.27.1 1.69.8 1.98.94.29.14.48.22.55.34.07.12.07.7-.17 1.38z"/>
+        </svg>
+        ENVIAR PEDIDO NO WHATSAPP
+      </button>
+    </div>
+
+    <!-- Toast de Validação / Aviso (Substitui alert) -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-[90%] w-max bg-[#FF6D00] text-white font-bold text-xs px-4 py-3 rounded-2xl shadow-2xl opacity-0 pointer-events-none transition-all duration-300 flex items-center gap-2 border border-[#FFD600]/50">
+      <span>⚠️</span>
+      <span id="toastMessage">Atenção</span>
+    </div>
+
+  </div>
+
+  <script>
+    // Estado da solicitação do cliente
+    const requestState = {
+      services: new Set(),
+      fuelType: 'Gasolina',
+      fuelLiters: '5L',
+      urgency: 'Agora (Emergência)',
+      gpsLink: ''
+    };
+
+    // Exibir aviso flutuante (Toast) sem usar alert()
+    function showToast(msg, isError = true) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMessage');
+      toastMsg.textContent = msg;
+      toast.className = `fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-[90%] w-max font-bold text-xs px-4 py-3 rounded-2xl shadow-2xl transition-all duration-300 flex items-center gap-2 border ${
+        isError
+          ? 'bg-[#FF6D00] text-white border-[#FFD600]/60'
+          : 'bg-emerald-500 text-[#052E16] border-emerald-300'
+      }`;
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 3200);
+    }
+
+    // Marcar / desmarcar cards de serviço
+    function toggleService(button) {
+      const serviceName = button.getAttribute('data-service');
+      const isSelected = button.classList.toggle('selected');
+
+      if (isSelected) {
+        requestState.services.add(serviceName);
+      } else {
+        requestState.services.delete(serviceName);
+      }
+
+      // Mostrar/esconder opções dinâmicas de Combustível
+      if (button.id === 'btnFuelService') {
+        const fuelPanel = document.getElementById('fuelOptions');
+        fuelPanel.classList.toggle('hidden', !isSelected);
+      }
+
+      // Mostrar/esconder aviso dinâmico de Pneu
+      if (button.id === 'btnTireService') {
+        const tireNote = document.getElementById('tireNote');
+        tireNote.classList.toggle('hidden', !isSelected);
+      }
+    }
+
+    // Selecionar chips rápidos (Combustível / Litros)
+    function selectChip(group, value, clickedBtn) {
+      requestState[group] = value;
+      const allChips = document.querySelectorAll(`.${group}-chip`);
+      allChips.forEach((chip) => {
+        chip.className = `${group}-chip py-2 px-2 rounded-xl text-xs font-bold border transition bg-[#0B1F3A] text-slate-200 border-slate-700`;
+      });
+      clickedBtn.className = `${group}-chip py-2 px-2 rounded-xl text-xs font-bold border transition bg-[#FFD600] text-[#0B1F3A] border-[#FFD600]`;
+    }
+
+    // Alternar Urgência (Agora vs Agendar)
+    function setUrgency(value) {
+      requestState.urgency = value;
+      const btnAgora = document.getElementById('btnUrgenciaAgora');
+      const btnAgendar = document.getElementById('btnUrgenciaAgendar');
+
+      if (value === 'Agora (Emergência)') {
+        btnAgora.className = 'py-3 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all bg-[#FF6D00] text-white shadow-md';
+        btnAgendar.className = 'py-3 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white';
+      } else {
+        btnAgendar.className = 'py-3 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all bg-[#FFD600] text-[#0B1F3A] shadow-md';
+        btnAgora.className = 'py-3 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all text-slate-300 hover:text-white';
+      }
+    }
+
+    // Capturar localização GPS via navigator.geolocation
+    function getGpsLocation() {
+      const statusBox = document.getElementById('gpsStatus');
+      const btnText = document.getElementById('gpsBtnText');
+      const gpsIcon = document.getElementById('gpsIcon');
+
+      if (!navigator.geolocation) {
+        statusBox.className = 'rounded-xl p-3 text-xs font-medium bg-red-500/20 border border-red-400/40 text-red-200';
+        statusBox.textContent = 'Seu navegador não suporta GPS automático. Digite o endereço ou ponto de referência acima.';
+        statusBox.classList.remove('hidden');
+        return;
+      }
+
+      // Estado de carregamento
+      btnText.textContent = 'Capturando localização...';
+      gpsIcon.classList.add('spinner');
+      statusBox.className = 'rounded-xl p-3 text-xs font-medium bg-[#0B1F3A] border border-slate-600 text-slate-300';
+      statusBox.textContent = 'Aguarde, obtendo coordenadas do seu celular...';
+      statusBox.classList.remove('hidden');
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const lat = position.coords.latitude.toFixed(6);
+          const lng = position.coords.longitude.toFixed(6);
+          requestState.gpsLink = 'https://www.google.com/maps?q=' + lat + ',' + lng;
+
+          gpsIcon.classList.remove('spinner');
+          btnText.textContent = 'Localização GPS capturada!';
+          statusBox.className = 'rounded-xl p-3 text-xs font-semibold bg-emerald-500/20 border border-emerald-400/50 text-emerald-200';
+          statusBox.innerHTML = '✅ Coordenadas anexadas com sucesso! O link do Google Maps irá junto no WhatsApp.';
+        },
+        (error) => {
+          gpsIcon.classList.remove('spinner');
+          btnText.textContent = 'Tentar GPS novamente';
+          statusBox.className = 'rounded-xl p-3 text-xs font-medium bg-orange-500/20 border border-orange-400/50 text-orange-100';
+
+          if (error.code === error.PERMISSION_DENIED) {
+            statusBox.textContent = 'Permissão de localização negada. Ative o GPS ou digite seu endereço/referência acima.';
+          } else {
+            statusBox.textContent = 'Não foi possível obter o GPS agora. Digite sua cidade, bairro e referência acima.';
+          }
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
+    }
+
+    // Validar, formatar mensagem e abrir WhatsApp
+    function sendWhatsAppRequest() {
+      const locationText = document.getElementById('locationText').value.trim();
+
+      // Validação obrigatória: pelo menos 1 serviço
+      if (requestState.services.size === 0) {
+        showToast('Selecione pelo menos um serviço!');
+        document.getElementById('servicesContainer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
+      // Validação obrigatória: endereço OU GPS
+      if (!locationText && !requestState.gpsLink) {
+        showToast('Informe a cidade/bairro ou capture o GPS!');
+        document.getElementById('locationText').focus();
+        return;
+      }
+
+      const customerName = document.getElementById('customerName').value.trim();
+      const vehicleModel = document.getElementById('vehicleModel').value.trim();
+      const vehiclePlate = document.getElementById('vehiclePlate').value.trim().toUpperCase();
+      const extraNotes = document.getElementById('extraNotes').value.trim();
+
+      // Montar lista de serviços com detalhes dinâmicos
+      const selectedList = [];
+      requestState.services.forEach((srv) => {
+        if (srv === 'Entrega de Combustível') {
+          selectedList.push('• ' + srv + ' (' + requestState.fuelType + ' - ' + requestState.fuelLiters + ')');
+        } else {
+          selectedList.push('• ' + srv);
+        }
+      });
+
+      // Construir mensagem formatada em português com emojis
+      let msg = '*SOLICITAÇÃO — SOCORRO AUTO NO LOCAL* 🚗⚡\n\n';
+      msg += '*Urgência:* ' + requestState.urgency + '\n\n';
+      msg += '*Serviço(s) solicitado(s):*\n' + selectedList.join('\n') + '\n\n';
+
+      if (customerName || vehicleModel || vehiclePlate) {
+        msg += '*Dados do Cliente / Veículo:*\n';
+        if (customerName) msg += '• Nome: ' + customerName + '\n';
+        if (vehicleModel) msg += '• Veículo: ' + vehicleModel + '\n';
+        if (vehiclePlate) msg += '• Placa: ' + vehiclePlate + '\n';
+        msg += '\n';
+      }
+
+      msg += '*Localização:*\n';
+      if (locationText) {
+        msg += '• Referência: ' + locationText + '\n';
+      }
+      if (requestState.gpsLink) {
+        msg += '• GPS (Google Maps): ' + requestState.gpsLink + '\n';
+      }
+
+      if (extraNotes) {
+        msg += '\n*Observações extras:*\n' + extraNotes + '\n';
+      }
+
+      msg += '\nAguardo retorno com o valor e tempo estimado! 👍';
+
+      // Abrir WhatsApp via click-to-chat API
+      const phone = '5519993445301';
+      const whatsappUrl = 'https://' + 'wa.me/' + phone + '?text=' + encodeURIComponent(msg);
+      window.open(whatsappUrl, '_blank');
+    }
+  </script>
+</body>
+</html>
